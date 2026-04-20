@@ -32,11 +32,10 @@ def upload_image(item_id, image_data, library_name):
     """上传图片到Jellyfin服务器"""
     try:
         # 构造 URL 和请求头
-        url = f"{config.JELLYFIN_CONFIG['BASE_URL']}/Items/{item_id}/Images/{config.JELLYFIN_CONFIG['IMAGE_TYPE']}"
-        headers = {
-            "Authorization": f'MediaBrowser Token="{config.JELLYFIN_CONFIG["ACCESS_TOKEN"]}"',
-            "Content-Type": "Image/jpeg",
-        }
+        url = config.build_api_url(
+            f"{config.JELLYFIN_CONFIG['BASE_URL']}/Items/{item_id}/Images/{config.JELLYFIN_CONFIG['IMAGE_TYPE']}"
+        )
+        headers = config.get_auth_headers({"Content-Type": "Image/jpeg"})
         response = requests.post(url, headers=headers, data=image_data, timeout=30)
 
         if response.status_code in (200, 204):

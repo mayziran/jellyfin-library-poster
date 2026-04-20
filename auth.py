@@ -1,52 +1,105 @@
-import requests
 import json
-import os
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+import requests
+
 from logger import get_module_logger
 
 # 获取模块日志记录器
 logger = get_module_logger("auth")
 
 
-def authenticate(base_url, username, password):
+def build_token_headers(token, extra_headers=None):
+    """构造兼容 Jellyfin / Emby 的鉴权请求头"""
+    headers = {
+        "Authorization": f'MediaBrowser Token="{token}"',
+        "X-Emby-Token": token,
+        "X-MediaBrowser-Token": token,
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    return headers
+
+
+def _extract_user_list(data):
+    """兼容不同接口返回格式，统一提取用户列表"""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        if isinstance(data.get("Items"), list):
+            return data["Items"]
+        return [data]
+    return []
+
+
+def _request_json(method, url, headers, timeout=30):
+    """发送请求并返回 JSON 数据"""
+    response = requests.request(method, url, headers=headers, timeout=timeout)
+    response.raise_for_status()
+    return response.json()
+
+
+def _append_api_key_query(url, api_key):
+    """为 URL 补充 api_key 查询参数"""
+    if not api_key:
+        return url
+
+    parsed = urlparse(url)
+    query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    query.setdefault("api_key", api_key)
+    return urlunparse(parsed._replace(query=urlencode(query)))
+
+
+def discover_user_id(base_url, api_key):
     """
-    进行Jellyfin/Emby身份验证并返回User.Id和AccessToken
+    尝试根据 api_key 自动发现 user_id
+
+    优先尝试当前用户接口，其次尝试用户列表接口。
+    """
+    headers = build_token_headers(api_key)
+    discovery_targets = [
+        ("current user", _append_api_key_query(f"{base_url}/Users/Me", api_key)),
+        ("all users", _append_api_key_query(f"{base_url}/Users", api_key)),
+        ("public users", _append_api_key_query(f"{base_url}/Users/Public", api_key)),
+    ]
+
+    for label, url in discovery_targets:
+        try:
+            data = _request_json("GET", url, headers=headers)
+        except requests.exceptions.RequestException as exc:
+            logger.debug(f"failed to discover user via {label}: {exc}")
+            continue
+        except json.JSONDecodeError as exc:
+            logger.debug(f"invalid JSON while discovering user via {label}: {exc}")
+            continue
+
+        users = _extract_user_list(data)
+        if users and users[0].get("Id"):
+            logger.info(f"resolved user id from {label}")
+            return users[0]["Id"]
+
+    logger.error("failed to discover user_id for api_key auth; please set user_id in config.json")
+    return ""
+
+
+def authenticate_with_api_key(base_url, api_key, user_id=""):
+    """
+    使用 api_key 初始化鉴权信息
 
     Returns:
-        dict: 包含User.Id和AccessToken的字典，验证失败则返回None
+        dict: 包含 user_id / access_token / base_url 的字典，失败返回 None
     """
+    if not api_key:
+        logger.error("api_key auth requires a non-empty api_key")
+        return None
 
-    url = f"{base_url}/Users/AuthenticateByName"
+    resolved_user_id = user_id or discover_user_id(base_url, api_key)
+    if not resolved_user_id:
+        return None
 
-    payload = json.dumps({"username": username, "Pw": password})
-
-    headers = {
-        "authorization": 'MediaBrowser Client="other", Device="jellyfin-library-poster", DeviceId="123", Version="0.0.0"',
-        "Content-Type": "application/json",
+    logger.info("api_key auth initialized")
+    return {
+        "user_id": resolved_user_id,
+        "access_token": api_key,
+        "base_url": base_url,
     }
-
-    try:
-        logger.info(f"正在连接服务器: {base_url}")
-        response = requests.request("POST", url, headers=headers, data=payload)
-        response.raise_for_status()  # 检查HTTP错误
-
-        data = response.json()
-        auth_info = {
-            "user_id": data.get("User", {}).get("Id"),
-            "access_token": data.get("AccessToken"),
-            "base_url": base_url,  # 同时返回base_url方便后续使用
-        }
-
-        # 验证是否成功获取了必要信息
-        if auth_info["user_id"] and auth_info["access_token"]:
-            logger.info(f"认证成功: 用户 {username}")
-            return auth_info
-        else:
-            logger.error("认证成功但未能获取User.Id或AccessToken")
-            return None
-
-    except requests.exceptions.RequestException as e:
-        logger.error(f"认证请求失败: {str(e)}")
-        return None
-    except json.JSONDecodeError:
-        logger.error("无法解析服务器响应")
-        return None

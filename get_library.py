@@ -19,11 +19,9 @@ def get_libraries():
     config.get_auth_info()
     logger.info(f"[{config.JELLYFIN_CONFIG['SERVER_NAME']}] [1/4] 获取媒体库列表...")
     logger.info("-" * 40)
-    url = f"{config.JELLYFIN_CONFIG['BASE_URL']}/Library/MediaFolders"
+    url = config.build_api_url(f"{config.JELLYFIN_CONFIG['BASE_URL']}/Library/MediaFolders")
 
-    headers = {
-        "Authorization": f'MediaBrowser Token="{config.JELLYFIN_CONFIG["ACCESS_TOKEN"]}"'
-    }
+    headers = config.get_auth_headers()
 
     try:
         response = requests.request("GET", url, headers=headers)

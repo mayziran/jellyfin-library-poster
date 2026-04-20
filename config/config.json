@@ -4,14 +4,14 @@
       "server_name": "MyJellyfin",
       "server_type": "jellyfin",
       "base_url": "http://192.168.2.211:8089",
-      "user_name": "user",
-      "password": "pass",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     },
     {
       "base_url": "http://192.168.2.232:8089",
-      "user_name": "user",
-      "password": "pass",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     }
   ],

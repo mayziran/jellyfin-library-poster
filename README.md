@@ -11,6 +11,8 @@ jellyfin/Emby 根据媒体库里面的海报(默认最新的 9 张,没有时间�
 
 不会 python 随便写的
 
+当前版本使用 `api_key + user_id` 进行鉴权,不再使用 `user_name + password` 登录。
+
 ## 📌 重点提醒
 
 - 背景图基于媒体库第一张海报提取主题色,提取最多 10 个常见颜色
@@ -47,7 +49,7 @@ docker run \
   -v "./config:/app/config" \
   -v "./poster:/app/poster" \
   -v "./output:/app/output" \
-  -v "./output:/app/logs" \
+  -v "./logs:/app/logs" \
   -v "./myfont:/app/myfont"
   evanqu/jellyfin-library-poster:latest
 ```
@@ -99,9 +101,10 @@ python main.py
 
 ### 注意事项
 
-1. 请确保 `base_url`、`user_name` 和 `password` 配置正确
+1. 请确保 `base_url`、`api_key` 和 `user_id` 配置正确
 2. `exclude_update_library` 中列出的媒体库将不会被自动更新海报
 3. json 对文件有格式约束,如果出现没有加载到自己改的 json 配置,可以把自己得 json 内容复制到[JSON 在线解析格式化验证](https://www.json.cn)网站上看下是否有格式错误
+4. `user_id` 虽然可以自动发现,但建议显式填写,这样更稳定
 
 ### 完整配置参考
 
@@ -112,14 +115,14 @@ python main.py
       "server_name": "MyJellyfin",
       "server_type": "jellyfin",
       "base_url": "http://192.168.2.211:8089",
-      "user_name": "user",
-      "password": "pass",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     },
     {
       "base_url": "http://192.168.2.232:8089",
-      "user_name": "user",
-      "password": "pass",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     }
   ],
@@ -198,16 +201,16 @@ python main.py
       "server_name": "MyJellyfin",
       "server_type": "jellyfin",
       "base_url": "http://192.168.2.210:8096",
-      "user_name": "user_name",
-      "password": "password",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     },
     {
       "server_name": "MyEmby",
       "server_type": "emby",
       "base_url": "http://192.168.2.211:8097",
-      "user_name": "user_name",
-      "password": "password",
+      "api_key": "YOUR_API_KEY",
+      "user_id": "YOUR_USER_ID",
       "update_poster": false
     }
   ],
@@ -221,8 +224,8 @@ python main.py
 | server_name   | Jellyfin/Emby 服务器名称                                                                                                 | 是   | -      |
 | server_type   | Jellyfin/Emby 服务器类型(`jellyfin`/`emby`)                                                                              | 是   | -      |
 | base_url      | Jellyfin/Emby 服务器地址                                                                                                 | 是   | -      |
-| user_name     | Jellyfin/Emby 用户名                                                                                                     | 是   | -      |
-| password      | Jellyfin/Emby 用户密码                                                                                                   | 是   | -      |
+| api_key       | Jellyfin/Emby API Key                                                                                                    | 是   | -      |
+| user_id       | Jellyfin/Emby 用户 ID，建议显式填写；不填时程序会尝试自动发现                                                            | 否   | 自动发现 |
 | update_poster | 是否自动上传更新媒体库海报到服务器(会覆盖服务器上原有的媒体库海报,建议先 false,看实际生成效果满意改成 true,重新运行一遍) | 否   | false  |
 
 ### `cron`节点 定时任务
